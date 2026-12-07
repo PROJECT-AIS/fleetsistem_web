@@ -7,6 +7,7 @@ import {
   RefreshCw,
   Route,
   Truck,
+  Download,
 } from "lucide-react";
 import {
   Area,
@@ -26,7 +27,9 @@ import {
 } from "recharts";
 import { useSearchParams } from "react-router-dom";
 import PageLayout from "../../layout/PageLayout";
+import DateRangePicker from "../../shared/DateRangePicker";
 import api from "../../../services/api";
+import { exportChartAndTableToExcel } from "../../../utils/exportToExcel";
 import { dataTripService } from "../../../services/configService";
 import {
   analysisGroupedHeaderCellClass,
@@ -441,7 +444,7 @@ const MetricCard = ({ accent = "green", icon: Icon, eyebrow, value, description,
   );
 };
 
-const DashboardCard = ({ title, subtitle, icon: Icon, accent = "green", className = "", action, children }) => {
+const DashboardCard = ({ title, subtitle, icon: Icon, accent = "green", className = "", action, onExport, children }) => {
   const accentStyle = ACCENT_STYLES[accent] || ACCENT_STYLES.green;
 
   return (
@@ -451,8 +454,17 @@ const DashboardCard = ({ title, subtitle, icon: Icon, accent = "green", classNam
           <h3 className="text-[1rem] font-black leading-none tracking-tight text-white">{title}</h3>
           <p className="mt-1 text-[10px] font-black uppercase tracking-[0.16em] text-[#727b88]">{subtitle}</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           {action}
+          {onExport && (
+            <button
+              onClick={onExport}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-[16px] border border-white/6 bg-white/5 transition-colors hover:bg-[#74CD25] hover:text-white"
+              title="Export to Excel"
+            >
+              <Download className="h-3.5 w-3.5 text-white" />
+            </button>
+          )}
           <span className={cn("inline-flex h-9 w-9 items-center justify-center rounded-[16px] border border-white/6", accentStyle.icon)}>
             {React.createElement(Icon, { className: "h-3.5 w-3.5" })}
           </span>
@@ -474,8 +486,7 @@ export default function Analysis() {
   const [dashboardPeriod, setDashboardPeriod] = useState("daily");
   const [selectedUnit, setSelectedUnit] = useState("all");
   const [selectedOperator, setSelectedOperator] = useState("all");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
+  const [dateRange, setDateRange] = useState({ start: "", end: "" });
   const [filterStripping, setFilterStripping] = useState("all");
   const [filterStockpile, setFilterStockpile] = useState("all");
   const [filterBarging, setFilterBarging] = useState("all");
@@ -608,16 +619,16 @@ export default function Analysis() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [viewMode, dashboardPeriod, selectedUnit, selectedOperator, dateFrom, dateTo]);
+  }, [viewMode, dashboardPeriod, selectedUnit, selectedOperator, dateRange]);
 
   const fromBoundary = useMemo(
-    () => (dateFrom ? new Date(`${dateFrom}T00:00:00`) : null),
-    [dateFrom]
+    () => (dateRange.start ? new Date(`${dateRange.start}T00:00:00`) : null),
+    [dateRange.start]
   );
 
   const toBoundary = useMemo(
-    () => (dateTo ? new Date(`${dateTo}T23:59:59`) : null),
-    [dateTo]
+    () => (dateRange.end ? new Date(`${dateRange.end}T23:59:59`) : null),
+    [dateRange.end]
   );
 
   const matchesFilters = useCallback((row) => {
@@ -944,13 +955,49 @@ export default function Analysis() {
     { key: "rataRataKonsumsiFuel", label: "RATA-RATA KONSUMSI FUEL (LITER PERJAM)", className: "min-w-[168px] text-center" },
   ]), []);
 
+  const handleExportProduksi = () => {
+    const columns = [
+      { header: "Periode", key: "label", width: 15 },
+      { header: "Stripping (Trip)", key: "stripping", width: 20 },
+      { header: "Stockpile (Trip)", key: "stockpile", width: 20 },
+    ];
+    exportChartAndTableToExcel("chart-produksi", dashboardSeries, columns, "Produksi_Analysis");
+  };
+
+  const handleExportStockpile = () => {
+    const columns = [
+      { header: "Periode", key: "label", width: 15 },
+      { header: "Stockpile (Trip)", key: "stockpile", width: 20 },
+    ];
+    exportChartAndTableToExcel("chart-stockpile", dashboardSeries, columns, "Stockpile_Analysis");
+  };
+
+  const handleExportBarging = () => {
+    const columns = [
+      { header: "Periode", key: "label", width: 15 },
+      { header: "Barging (Trip)", key: "barging", width: 20 },
+    ];
+    exportChartAndTableToExcel("chart-barging", dashboardSeries, columns, "Barging_Analysis");
+  };
+
+  const handleExportFuel = () => {
+    const columns = [
+      { header: "Periode", key: "label", width: 15 },
+      { header: "Fuel Konsumsi (L)", key: "fuelKonsumsi", width: 20 },
+      { header: "Fuel Stok (L)", key: "fuelStok", width: 20 },
+    ];
+    exportChartAndTableToExcel("chart-fuel", dashboardSeries, columns, "Fuel_Analysis");
+  };
+
   const headingDescription = viewMode === "chart"
     ? "Ringkasan performa fleet, tren fuel, aktivitas unit, dan distribusi material."
     : "Mode tabel menampilkan detail trip berdasarkan filter unit, operator, dan rentang tanggal.";
 
-  const dashboardScopeLabel = selectedUnit !== "all"
-    ? `Unit ${selectedUnit}`
-    : "Seluruh unit";
+  const dateLabel = dateRange.start || dateRange.end 
+    ? `${dateRange.start ? dateRange.start : "Awal"} sd ${dateRange.end ? dateRange.end : "Sekarang"}` 
+    : "Seluruh Waktu";
+
+  const dashboardScopeLabel = `${selectedUnit !== "all" ? `Unit ${selectedUnit}` : "Seluruh unit"} | ${dateLabel}`;
 
   return (
     <PageLayout noScroll={true} className="p-3 lg:p-4">
@@ -984,7 +1031,7 @@ export default function Analysis() {
               </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-5">
+            <div className="mt-4 grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-4">
               <select
                 value={dashboardPeriod}
                 onChange={(event) => setDashboardPeriod(event.target.value)}
@@ -1023,38 +1070,23 @@ export default function Analysis() {
               </select>
 
               <div className="relative">
-                <Calendar className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#727b88]" />
-                <input
-                  type="date"
-                  value={dateFrom}
-                  onChange={(event) => setDateFrom(event.target.value)}
-                  className="w-full rounded-[16px] border border-white/8 bg-[#2a2d32] py-2.5 pl-11 pr-4 text-sm font-semibold text-white outline-none transition-all focus:border-[#8BFF2A]/40"
-                />
-              </div>
-
-              <div className="relative">
-                <Calendar className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#727b88]" />
-                <input
-                  type="date"
-                  value={dateTo}
-                  onChange={(event) => setDateTo(event.target.value)}
-                  className="w-full rounded-[16px] border border-white/8 bg-[#2a2d32] py-2.5 pl-11 pr-4 text-sm font-semibold text-white outline-none transition-all focus:border-[#8BFF2A]/40"
+                <DateRangePicker 
+                  value={dateRange}
+                  onChange={setDateRange}
                 />
               </div>
             </div>
           </div>
 
           {viewMode === "chart" ? (
-            <div className="flex min-h-0 flex-1 flex-col gap-3 xl:overflow-hidden">
-
-
-              <div className="grid min-h-0 flex-[1.02] auto-rows-fr items-stretch gap-3 2xl:grid-cols-2">
+            <div className="grid min-h-0 flex-1 auto-rows-fr items-stretch gap-3 xl:grid-cols-2">
                 <DashboardCard
-                  title="Stripping"
-                  subtitle={`Top Soil & Overburden | ${dashboardScopeLabel}`}
+                  title="Produksi"
+                  subtitle={`Stripping & Stockpile | ${dashboardScopeLabel}`}
                   icon={Layers}
                   accent="green"
                   className="min-h-0"
+                  onExport={handleExportProduksi}
                   action={
                     <select
                       value={filterStripping}
@@ -1067,7 +1099,7 @@ export default function Analysis() {
                     </select>
                   }
                 >
-                  <div className="flex-1 min-h-0">
+                  <div className="flex-1 min-h-0" id="chart-produksi">
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={dashboardSeries} margin={{ top: 10, right: 8, left: -24, bottom: 0 }}>
                         <CartesianGrid className={chartGridClass} vertical={false} strokeDasharray="4 4" />
@@ -1086,6 +1118,7 @@ export default function Analysis() {
                   icon={BarChart3}
                   accent="cyan"
                   className="min-h-0"
+                  onExport={handleExportStockpile}
                   action={
                     <select
                       value={filterStockpile}
@@ -1098,7 +1131,7 @@ export default function Analysis() {
                     </select>
                   }
                 >
-                  <div className="flex-1 min-h-0">
+                  <div className="flex-1 min-h-0" id="chart-stockpile">
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={dashboardSeries} margin={{ top: 10, right: 8, left: -24, bottom: 0 }}>
                         <CartesianGrid className={chartGridClass} vertical={false} strokeDasharray="4 4" />
@@ -1110,15 +1143,14 @@ export default function Analysis() {
                     </ResponsiveContainer>
                   </div>
                 </DashboardCard>
-              </div>
 
-              <div className="grid min-h-0 flex-1 auto-rows-fr items-stretch gap-3 xl:grid-cols-2">
                 <DashboardCard
                   title="Barging"
                   subtitle={`Lim Ore & Sap Ore | ${dashboardScopeLabel}`}
                   icon={Route}
                   accent="pink"
                   className="min-h-0"
+                  onExport={handleExportBarging}
                   action={
                     <select
                       value={filterBarging}
@@ -1131,7 +1163,7 @@ export default function Analysis() {
                     </select>
                   }
                 >
-                  <div className="flex-1 min-h-0">
+                  <div className="flex-1 min-h-0" id="chart-barging">
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={dashboardSeries} margin={{ top: 10, right: 8, left: -24, bottom: 0 }}>
                         <CartesianGrid className={chartGridClass} vertical={false} strokeDasharray="4 4" />
@@ -1150,6 +1182,7 @@ export default function Analysis() {
                   icon={Droplets}
                   accent="indigo"
                   className="min-h-0"
+                  onExport={handleExportFuel}
                   action={
                     <select
                       value={filterFuel}
@@ -1161,7 +1194,7 @@ export default function Analysis() {
                     </select>
                   }
                 >
-                  <div className="flex-1 min-h-0">
+                  <div className="flex-1 min-h-0" id="chart-fuel">
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={dashboardSeries} margin={{ top: 10, right: 8, left: -24, bottom: 0 }}>
                         <CartesianGrid className={chartGridClass} vertical={false} strokeDasharray="4 4" />
@@ -1182,7 +1215,6 @@ export default function Analysis() {
                     </ResponsiveContainer>
                   </div>
                 </DashboardCard>
-              </div>
             </div>
           ) : (
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[22px] border border-white/8 bg-[#292c31] p-3.5 shadow-[0_14px_28px_rgba(0,0,0,0.22)]">

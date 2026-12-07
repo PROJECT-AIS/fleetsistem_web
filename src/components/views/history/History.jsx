@@ -3,7 +3,7 @@ import { Download, Search, ChevronLeft, ChevronRight, Filter, RefreshCw } from "
 import PageLayout from "../../layout/PageLayout";
 import api from "../../../services/api";
 import { SkeletonTableRow } from "../../shared/Skeleton";
-
+import DateRangePicker from "../../shared/DateRangePicker";
 import {
   analysisBodyCellClass,
   analysisBodyClass,
@@ -118,8 +118,8 @@ export default function History() {
   const [filterAlat, setFilterAlat] = useState("all");
   const [filterMuatan, setFilterMuatan] = useState("all");
   const [filterOperator, setFilterOperator] = useState("all");
-  const [filterTripStatus, setFilterTripStatus] = useState("all");
-  const [filterDate, setFilterDate] = useState("");
+  const [filterEquipmentStatus, setFilterEquipmentStatus] = useState("all");
+  const [filterDateRange, setFilterDateRange] = useState({ start: "", end: "" });
   const [currentPage, setCurrentPage] = useState(1);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const itemsPerPage = 10;
@@ -163,7 +163,7 @@ export default function History() {
       alat: getUnique(dataLog.map((row) => row.idAlat)),
       muatan: getUnique(dataLog.map((row) => row.jenisMuatan)),
       operator: getUnique(dataLog.map((row) => row.namaOperator)),
-      statusTrip: getUnique(dataLog.map((row) => row.statusTrip)),
+      statusEquipment: ["Working", "Idling", "Parked"],
     };
   }, [dataLog]);
 
@@ -184,10 +184,15 @@ export default function History() {
         (filterAlat === "all" ? true : toFilterText(row.idAlat) === filterAlat) &&
         (filterMuatan === "all" ? true : toFilterText(row.jenisMuatan) === filterMuatan) &&
         (filterOperator === "all" ? true : toFilterText(row.namaOperator) === filterOperator) &&
-        (filterTripStatus === "all" ? true : toFilterText(row.statusTrip) === filterTripStatus) &&
-        (!filterDate ? true : toFilterText(row.waktu).includes(filterDate))
+        (filterEquipmentStatus === "all" ? true : 
+          (filterEquipmentStatus === "Working" ? (toFilterText(row.statusAlat).toLowerCase() === "aktif" || toFilterText(row.statusAlat).toLowerCase() === "working") :
+           filterEquipmentStatus === "Idling" ? (toFilterText(row.statusAlat).toLowerCase() === "idle" || toFilterText(row.statusAlat).toLowerCase() === "idling") :
+           filterEquipmentStatus === "Parked" ? (toFilterText(row.statusAlat).toLowerCase() === "mati" || toFilterText(row.statusAlat).toLowerCase() === "parked") : true)
+        ) &&
+        (!filterDateRange.start ? true : new Date(toFilterText(row.waktu).split(' ')[0]).getTime() >= new Date(filterDateRange.start).getTime()) &&
+        (!filterDateRange.end ? true : new Date(toFilterText(row.waktu).split(' ')[0]).getTime() <= new Date(filterDateRange.end).getTime())
     );
-  }, [dataLog, search, filterAlat, filterMuatan, filterOperator, filterTripStatus, filterDate]);
+  }, [dataLog, search, filterAlat, filterMuatan, filterOperator, filterEquipmentStatus, filterDateRange]);
 
   const totalPages = Math.max(1, Math.ceil(filteredData.length / itemsPerPage));
   const startIndex = (currentPage - 1) * itemsPerPage;
@@ -203,7 +208,7 @@ export default function History() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, filterAlat, filterMuatan, filterOperator, filterTripStatus, filterDate]);
+  }, [search, filterAlat, filterMuatan, filterOperator, filterEquipmentStatus, filterDateRange]);
 
   const handleExport = async () => {
     const XLSX = await import("xlsx");
@@ -295,21 +300,21 @@ export default function History() {
                   ))}
                 </select>
                 <select
-                  value={filterTripStatus}
-                  onChange={(e) => setFilterTripStatus(e.target.value)}
+                  value={filterEquipmentStatus}
+                  onChange={(e) => setFilterEquipmentStatus(e.target.value)}
                   className="rounded-lg border border-white/10 bg-[#2d2e32] px-3 py-2 text-xs font-semibold text-white focus:border-[#74CD25] focus:outline-none"
                 >
-                  <option value="all">Semua Status Trip</option>
-                  {filterOptions.statusTrip.map((item) => (
+                  <option value="all">Semua Status Equipment</option>
+                  {filterOptions.statusEquipment.map((item) => (
                     <option key={item} value={item}>{item}</option>
                   ))}
                 </select>
-                <input
-                  type="date"
-                  value={filterDate}
-                  onChange={(e) => setFilterDate(e.target.value)}
-                  className="rounded-lg border border-white/10 bg-[#2d2e32] px-3 py-2 text-xs font-semibold text-white focus:border-[#74CD25] focus:outline-none"
-                />
+                <div className="w-full">
+                  <DateRangePicker 
+                    value={filterDateRange}
+                    onChange={setFilterDateRange}
+                  />
+                </div>
               </div>
             </div>
 

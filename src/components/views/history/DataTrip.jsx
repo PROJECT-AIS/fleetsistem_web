@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { Download, Search, ChevronLeft, ChevronRight, Filter, RefreshCw } from "lucide-react";
 import { SkeletonTableRow } from "../../shared/Skeleton";
+import DateRangePicker from "../../shared/DateRangePicker";
 import PageLayout from "../../layout/PageLayout";
 import api from "../../../services/api";
 import {
@@ -23,7 +24,7 @@ export default function DataTrip() {
   const [filterAlat, setFilterAlat] = useState("all");
   const [filterMuatan, setFilterMuatan] = useState("all");
   const [filterOperator, setFilterOperator] = useState("all");
-  const [filterDate, setFilterDate] = useState("");
+  const [filterDateRange, setFilterDateRange] = useState({ start: "", end: "" });
   const [currentPage, setCurrentPage] = useState(1);
   const [lastUpdated, setLastUpdated] = useState(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -87,9 +88,10 @@ export default function DataTrip() {
         (filterAlat === "all" ? true : toFilterText(row.idAlat) === filterAlat) &&
         (filterMuatan === "all" ? true : toFilterText(row.jenisMuatan) === filterMuatan) &&
         (filterOperator === "all" ? true : toFilterText(row.namaOperator) === filterOperator) &&
-        (!filterDate ? true : toFilterText(row.tanggal).includes(filterDate))
+        (!filterDateRange.start ? true : new Date(toFilterText(row.tanggal)).getTime() >= new Date(filterDateRange.start).getTime()) &&
+        (!filterDateRange.end ? true : new Date(toFilterText(row.tanggal)).getTime() <= new Date(filterDateRange.end).getTime())
     );
-  }, [dataTrip, search, filterAlat, filterMuatan, filterOperator, filterDate]);
+  }, [dataTrip, search, filterAlat, filterMuatan, filterOperator, filterDateRange]);
 
   const totalPages = Math.max(1, Math.ceil(filteredData.length / itemsPerPage));
   const startIndex = (currentPage - 1) * itemsPerPage;
@@ -105,7 +107,7 @@ export default function DataTrip() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, filterAlat, filterMuatan, filterOperator, filterDate]);
+  }, [search, filterAlat, filterMuatan, filterOperator, filterDateRange]);
 
   const handleExport = async () => {
     const XLSX = await import("xlsx");
@@ -182,12 +184,12 @@ export default function DataTrip() {
                     <option key={item} value={item}>{item}</option>
                   ))}
                 </select>
-                <input
-                  type="date"
-                  value={filterDate}
-                  onChange={(e) => setFilterDate(e.target.value)}
-                  className="rounded-lg border border-white/10 bg-[#2d2e32] px-3 py-2 text-xs font-semibold text-white focus:border-[#74CD25] focus:outline-none"
-                />
+                <div className="w-full">
+                  <DateRangePicker 
+                    value={filterDateRange}
+                    onChange={setFilterDateRange}
+                  />
+                </div>
               </div>
             </div>
 

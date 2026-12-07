@@ -22,6 +22,7 @@ import {
   Route,
   Map,
   Zap,
+  Download,
 } from "lucide-react";
 import Swal from "sweetalert2";
 import {
@@ -36,6 +37,7 @@ import {
   YAxis,
 } from "recharts";
 import PageLayout from "../../layout/PageLayout";
+import { exportChartAndTableToExcel } from "../../../utils/exportToExcel";
 // import GoogleMap from "../../utils/maps/GoogleMap";
 import LeafletMap from "../../utils/maps/LeafletMap";
 import { influxService } from "../../../services/influxService";
@@ -432,11 +434,15 @@ const VehicleSearchPanel = React.memo(
 );
 
 const BottomChartCard = React.memo(
-  ({ title, subtitle, data, xKey, hasAnimated, loading }) => {
-    const displayData = data && data.length > 0 ? data : Array.from({ length: 7 }).map((_, i) => ({
+  ({ title, subtitle, data, xKey, hasAnimated, loading, onExport, id }) => {
+    const defaultData = data && data.length > 0 ? data : Array.from({ length: 7 }).map((_, i) => ({
       [xKey]: '',
       value: 0
     }));
+
+    const displayData = (!hasAnimated || loading) 
+      ? defaultData.map(item => ({ ...item, value: 0 })) 
+      : defaultData;
 
     return (
     <div
@@ -446,10 +452,19 @@ const BottomChartCard = React.memo(
       )}
       onWheel={(event) => event.stopPropagation()}
     >
-      <div className={bottomCardHeaderClass}>
+      <div className={bottomCardHeaderClass} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <h3 className={bottomCardTitleClass}>{title}</h3>
+        {onExport && (
+          <button
+            onClick={onExport}
+            className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/6 bg-white/5 transition-colors hover:bg-[#74CD25] hover:text-white"
+            title="Export to Excel"
+          >
+            <Download className="h-3 w-3 text-white" />
+          </button>
+        )}
       </div>
-      <div className="flex min-h-0 flex-1 flex-col px-3.5 pb-2.5 pt-1.5">
+      <div className="flex min-h-0 flex-1 flex-col px-3.5 pb-2.5 pt-1.5" id={id}>
         <div className={cn("mb-0 text-[#74CD25]", metaLabelClass)}>
           {subtitle}
         </div>
@@ -898,6 +913,22 @@ const HomeScreen = () => {
       return () => clearTimeout(timer);
     }
   }, [loading, hasInfluxVehicles, hasAnimated]);
+
+  const handleExportFuelConsumption = () => {
+    const columns = [
+      { header: "Tanggal", key: "time", width: 15 },
+      { header: "Total Fuel (L)", key: "value", width: 20 },
+    ];
+    exportChartAndTableToExcel("chart-fuel-consumption", currentVehicle.weeklyFuel || [], columns, "Fuel_Consumption_Home");
+  };
+
+  const handleExportFuelStock = () => {
+    const columns = [
+      { header: "Tanggal", key: "time", width: 15 },
+      { header: "Total Fuel (L)", key: "value", width: 20 },
+    ];
+    exportChartAndTableToExcel("chart-fuel-stock", currentVehicle.fuelData || [], columns, "Fuel_Stock_Home");
+  };
 
   const fetchDashboardData = useCallback(async () => {
     try {
@@ -1634,6 +1665,9 @@ const HomeScreen = () => {
                   data={currentVehicle.fuelData || []}
                   xKey="time"
                   hasAnimated={hasAnimated}
+                  loading={loading}
+                  onExport={handleExportFuelStock}
+                  id="chart-fuel-stock"
                 />
                 <BottomChartCard
                   title="Fuel Consumption"
@@ -1641,6 +1675,9 @@ const HomeScreen = () => {
                   data={currentVehicle.weeklyFuel || []}
                   xKey="time"
                   hasAnimated={hasAnimated}
+                  loading={loading}
+                  onExport={handleExportFuelConsumption}
+                  id="chart-fuel-consumption"
                 />
                 <TripInfoCard tripHistory={displayTripHistory} />
               </div>
